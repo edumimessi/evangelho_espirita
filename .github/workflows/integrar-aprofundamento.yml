@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "docs/aprofundamento-biblico.js"
+      - "docs/.integrar-aprofundamento"
   workflow_dispatch:
 
 permissions:
