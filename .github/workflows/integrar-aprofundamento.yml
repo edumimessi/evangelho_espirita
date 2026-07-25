@@ -1,0 +1,43 @@
+name: Integrar aprofundamento bíblico-espírita
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/aprofundamento-biblico.js"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  integrar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inserir módulo nas páginas de estudo
+        shell: python
+        run: |
+          from pathlib import Path
+          for filename in ["docs/parabolas.html", "docs/sermao-da-montanha.html"]:
+              path = Path(filename)
+              text = path.read_text(encoding="utf-8")
+              tag = '  <script src="/aprofundamento-biblico.js"></script>\n'
+              if tag.strip() in text:
+                  print(f"{filename}: módulo já integrado")
+                  continue
+              if "</body>" not in text:
+                  raise RuntimeError(f"Fechamento body não encontrado em {filename}")
+              path.write_text(text.replace("</body>", tag + "</body>", 1), encoding="utf-8")
+              print(f"{filename}: módulo integrado")
+      - name: Salvar integração
+        run: |
+          if git diff --quiet; then
+            echo "Nenhuma alteração necessária."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/parabolas.html docs/sermao-da-montanha.html
+          git commit -m "Integra aprofundamento bíblico-espírita às páginas"
+          git push
