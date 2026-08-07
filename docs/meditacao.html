@@ -78,9 +78,9 @@
       <div class="ref" id="ref"></div>
       <div class="texto" id="texto">Preparando a meditação…</div>
       <div class="fonte" id="fonte"></div>
-      <div class="bloco"><h3>Comentado por Emmanuel</h3><div id="emm"></div></div>
+      <div class="bloco"><h3>Comentários de Emmanuel para o versículo citado</h3><div id="emm"></div></div>
       <div class="devocional" aria-label="Reflexão e prática do dia">
-        <div class="devocional-item"><h3>🤔 Pergunta para reflexão</h3><p id="reflexao">Como posso viver este ensinamento hoje?</p></div>
+        <div class="devocional-item"><h3>🤔 Pergunta para reflexão</h3><p id="reflexao"></p></div>
         <div class="devocional-item"><h3>🌿 Aplicação prática</h3><p id="pratica"></p></div>
         <div class="devocional-item prece"><h3>🙏 Breve prece</h3><p id="prece"></p></div>
       </div>
@@ -103,34 +103,71 @@
       if (list && list.length) {
         for (const e of list) {
           const nome = SIGLAS[(e.code || "").split(".")[0]];
-          html += "<a class='item' target='_blank' rel='noopener noreferrer' href='" + emUrl(e.code) + "'><span class='t'>" + e.t + "</span><span class='s'>" + (nome ? nome + " — " + e.code : e.code) + " — ler na Bíblia do Caminho</span></a>";
+          const source = e.source || nome || "Obra de Emmanuel";
+          html += "<a class='item' target='_blank' rel='noopener noreferrer' href='" + (e.url || emUrl(e.code)) + "'><span class='t'>" + e.t + "</span><span class='s'>" + source + " — " + e.code + " — ler na Bíblia do Caminho</span></a>";
         }
-      } else html = "<div class='sem'>Sem comentário indexado para hoje.</div>";
+      } else html = "<div class='sem'>Não há comentário de Emmanuel indexado para o versículo exato desta meditação.</div>";
       el("emm").innerHTML = html;
     }
+    const TIME_ZONE = "America/Sao_Paulo";
     const now = new Date();
-    el("data").textContent = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    const dayNum = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+    el("data").textContent = now.toLocaleDateString("pt-BR", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const dateParts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" })
+        .formatToParts(now)
+        .filter((part) => part.type !== "literal")
+        .map((part) => [part.type, part.value])
+    );
+    const dayNum = Math.floor(Date.UTC(+dateParts.year, +dateParts.month - 1, +dateParts.day) / 86400000);
     const isKardec = (dayNum % 2 === 0);
     const idx = Math.floor(dayNum / 2);
-    const PRATICAS = [
-      "Escolha uma atitude concreta de bondade e realize-a hoje sem esperar reconhecimento.",
-      "Antes de reagir a uma dificuldade, faça uma pausa, respire e procure responder com serenidade.",
-      "Recorde alguém que precisa de apoio e ofereça uma palavra, uma prece ou uma ajuda possível.",
-      "Observe seus pensamentos durante o dia e substitua uma crítica por compreensão.",
-      "Reserve alguns minutos de silêncio para reler a mensagem e transformá-la em decisão prática.",
-      "Pratique hoje um gesto de perdão, paciência ou reconciliação, ainda que apenas em pensamento.",
-      "Ao final do dia, reconheça uma oportunidade em que conseguiu viver o ensinamento recebido."
+    const THEMES = [
+      { test: /perdo|inimig|ofensa|reconcil|miseric[oó]rd/i, question: "Que ressentimento posso começar a entregar ao trabalho do perdão?", practice: "Evite alimentar uma acusação e dê um primeiro passo possível de reconciliação.", prayer: "Jesus, ensina-me a perdoar sem negar a verdade e a corrigir sem ferir." },
+      { test: /amor|caridade|pr[oó]ximo|bondade|esmola|dar|servir/i, question: "Quem necessita que eu transforme boa intenção em presença e auxílio?", practice: "Realize um gesto concreto de cuidado, discretamente e sem esperar reconhecimento.", prayer: "Pai de bondade, faze de minhas mãos instrumentos de serviço e acolhimento." },
+      { test: /f[eé]|ora|pedi|Deus|Pai|confia|reino/i, question: "Em qual preocupação preciso substituir o controle ansioso pela confiança ativa?", practice: "Reserve alguns minutos para orar e, em seguida, execute a parte da tarefa que lhe cabe.", prayer: "Senhor, fortalece minha confiança e ajuda-me a unir prece, discernimento e ação." },
+      { test: /humild|manso|crian|simples|pequeno|orgulho/i, question: "Onde meu orgulho dificulta aprender, escutar ou pedir auxílio?", practice: "Em uma conversa de hoje, escute até o fim antes de defender sua própria posição.", prayer: "Mestre Jesus, concede-me simplicidade para aprender e humildade para servir." },
+      { test: /julg|justi[cç]|argueiro|fariseu|condena/i, question: "Estou aplicando ao outro uma medida que eu mesmo não suportaria receber?", practice: "Suspenda um julgamento precipitado e procure compreender um elemento que ainda desconhece.", prayer: "Deus de justiça e misericórdia, dá-me lucidez para corrigir primeiro a mim mesmo." },
+      { test: /obra|trabalh|fruto|pratic|seme|talento|constru/i, question: "Que obra concreta demonstrará que compreendi esta mensagem?", practice: "Escolha uma ação pequena, verificável e útil e conclua-a ainda hoje.", prayer: "Senhor, que minha fé não permaneça apenas em palavras, mas produza frutos no bem." },
+      { test: /afli|chor|sofr|consol|fardo|repouso|triste/i, question: "Como posso atravessar a dificuldade presente sem perder o sentido nem a esperança?", practice: "Acolha uma dor — sua ou de alguém próximo — com presença serena e sem respostas apressadas.", prayer: "Jesus consolador, sustenta-me nas provas e ajuda-me a transformar sofrimento em maturidade." },
+      { test: /.*/i, question: "Qual mudança interior este ensinamento pede de mim, concretamente?", practice: "Releia a mensagem antes de uma decisão importante e escolha a atitude mais coerente com o bem.", prayer: "Pai, ilumina meu entendimento e fortalece minha vontade para viver o ensinamento recebido." }
     ];
-    const PRECES = [
-      "Senhor Jesus, ajuda-me a transformar este ensinamento em atitude, serviço e amor. Que eu saiba vivê-lo nas pequenas escolhas deste dia. Assim seja.",
-      "Pai de infinita bondade, ilumina meus pensamentos e fortalece minha vontade para que eu pratique o bem com humildade e perseverança. Assim seja.",
-      "Mestre Jesus, concede-me serenidade para compreender, coragem para agir e caridade para acolher. Que tua luz conduza meus passos hoje. Assim seja.",
-      "Deus de amor, auxilia-me a vencer minhas imperfeições e a reconhecer, em cada encontro, uma oportunidade de servir e aprender. Assim seja.",
-      "Senhor, que esta mensagem não permaneça somente em minhas palavras, mas se converta em paciência, perdão e bondade ao longo deste dia. Assim seja."
-    ];
-    el("pratica").textContent = PRATICAS[dayNum % PRATICAS.length];
-    el("prece").textContent = PRECES[dayNum % PRECES.length];
+    function stableHash(value) {
+      let hash = 0;
+      for (let i = 0; i < value.length; i++) hash = ((hash << 5) - hash + value.charCodeAt(i)) | 0;
+      return Math.abs(hash);
+    }
+    function focusText(text) {
+      return text.replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim().slice(0, 125).replace(/[.,;:]?$/, "") + "…";
+    }
+    function renderGuidance(text, reference) {
+      const theme = THEMES.find((item) => item.test.test(text)) || THEMES[THEMES.length - 1];
+      const focus = focusText(text);
+      const alternate = stableHash(reference + focus) % 3;
+      el("reflexao").textContent = alternate === 0
+        ? `${theme.question} Considere especialmente: “${focus}”`
+        : alternate === 1
+          ? `Ao reler “${focus}”, ${theme.question.charAt(0).toLowerCase()}${theme.question.slice(1)}`
+          : `${theme.question} Que resposta seria fiel a “${focus}”?`;
+      el("pratica").textContent = `${theme.practice} Leve consigo a referência ${reference}.`;
+      el("prece").textContent = `${theme.prayer} Que ${reference} se converta em atitude neste dia. Assim seja.`;
+    }
+    const BOOKS = { "mateus": "mt", "marcos": "mc", "lucas": "lc", "joão": "jo" };
+    function exactEmmanuelRefs(text) {
+      const result = new Map();
+      const pattern = /(Mateus|Marcos|Lucas|João),?\s*(\d+):(\d+)(?:\s*(?:a|[-–])\s*(\d+))?/gi;
+      let match;
+      while ((match = pattern.exec(text)) !== null) {
+        const ab = BOOKS[match[1].toLocaleLowerCase("pt-BR")];
+        const chapter = +match[2];
+        const start = +match[3];
+        const end = +(match[4] || match[3]);
+        for (let verse = start; verse <= end; verse++) {
+          const indexed = VERSES.find((item) => item.ab === ab && item.c === chapter && item.v === verse);
+          for (const ref of indexed?.emm || []) if (ref.code) result.set(ref.code, ref);
+        }
+      }
+      return [...result.values()];
+    }
     async function fetchVerseText(ab, c, v) {
       const url = "https://bible.helloao.org/api/por_blj/" + API_ID[ab] + "/" + c + ".json";
       const res = await fetch(url);
@@ -149,7 +186,8 @@
         el("ref").textContent = "Capítulo " + k.c + " — " + (KTITLES[k.c] || "");
         el("texto").textContent = "“" + k.t + "”";
         el("fonte").textContent = "— Allan Kardec, cap. " + k.c;
-        renderEmm(KEMM[k.c] || []);
+        renderEmm(exactEmmanuelRefs(k.t));
+        renderGuidance(k.t, "Capítulo " + k.c + " de O Evangelho Segundo o Espiritismo");
       } else {
         const p = VERSES[idx % VERSES.length];
         el("badge").textContent = "Evangelho comentado por Emmanuel";
@@ -158,8 +196,14 @@
         el("fonte").textContent = "— " + NOMES[p.ab] + " " + p.c + ":" + p.v;
         renderEmm(p.emm);
         el("texto").textContent = "Carregando o versículo…";
-        try { el("texto").textContent = "“" + (await fetchVerseText(p.ab, p.c, p.v)) + "”"; }
-        catch (e) { el("texto").textContent = "(Não foi possível carregar o texto agora — veja o comentário abaixo ou tente com internet.)"; }
+        try {
+          const verseText = await fetchVerseText(p.ab, p.c, p.v);
+          el("texto").textContent = "“" + verseText + "”";
+          renderGuidance(verseText, `${NOMES[p.ab]} ${p.c}:${p.v}`);
+        } catch (e) {
+          el("texto").textContent = "(Não foi possível carregar o texto agora — veja o comentário abaixo ou tente com internet.)";
+          renderGuidance(`${NOMES[p.ab]} ${p.c}:${p.v}`, `${NOMES[p.ab]} ${p.c}:${p.v}`);
+        }
       }
     }
     montar();

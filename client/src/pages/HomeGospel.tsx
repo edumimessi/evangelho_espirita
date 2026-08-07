@@ -11,26 +11,20 @@ import {
   ChevronRight,
   Save,
   Check,
+  ExternalLink,
 } from "lucide-react";
 import { CosmicLayout } from "@/components/CosmicLayout";
 import { Streamdown } from "streamdown";
 import { useState, useEffect } from "react";
+import { dateKeyInTimeZone } from "@shared/date";
 
 type Step = "reading" | "emmanuel" | "interpretation" | "meditation";
 
 const STEPS: { id: Step; label: string; icon: React.ReactNode }[] = [
   { id: "reading", label: "Leitura", icon: <BookOpen className="w-4 h-4" /> },
-  { id: "emmanuel", label: "Emmanuel", icon: <Star className="w-4 h-4" /> },
+  { id: "emmanuel", label: "Reflexão IA", icon: <Star className="w-4 h-4" /> },
   { id: "interpretation", label: "Interpretação", icon: <Sparkles className="w-4 h-4" /> },
   { id: "meditation", label: "Meditação", icon: <MessageCircle className="w-4 h-4" /> },
-];
-
-const MEDITATION_PROMPTS = [
-  "Como este ensinamento se aplica à minha vida hoje?",
-  "Que atitude prática posso tomar com base nesta passagem?",
-  "O que Jesus está pedindo de mim neste trecho?",
-  "Como posso ser um instrumento desta mensagem para os que estão ao meu redor?",
-  "Que pensamento, sentimento ou hábito preciso transformar à luz deste ensinamento?",
 ];
 
 export default function HomeGospel() {
@@ -46,7 +40,7 @@ export default function HomeGospel() {
   const [diarySaved, setDiarySaved] = useState(false);
   const [diarySaving, setDiarySaving] = useState(false);
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = dateKeyInTimeZone();
   const { data: dailyData, isLoading } = trpc.daily.today.useQuery();
 
   const emmanuelMutation = trpc.ai.emmanuelComment.useMutation();
@@ -75,9 +69,21 @@ export default function HomeGospel() {
     }
   }, [dailyData?.reading?.bookAbbrev]);
 
+  const referenceLabel = dailyData
+    ? `${dailyData.reading.bookName} ${dailyData.reading.chapter}:${dailyData.reading.verseStart}–${dailyData.reading.verseEnd}`
+    : "a leitura de hoje";
+  const meditationPrompts = [
+    `Qual expressão de ${referenceLabel} mais confronta minhas escolhas de hoje?`,
+    `Que atitude concreta pode transformar ${referenceLabel} em prática nas próximas horas?`,
+    `Em que situação atual preciso recordar o ensinamento de ${referenceLabel}?`,
+    `A quem posso beneficiar ao viver com coerência a mensagem de ${referenceLabel}?`,
+    `Que pensamento, sentimento ou hábito devo rever à luz de ${referenceLabel}?`,
+  ];
+
   useEffect(() => {
-    setMeditationIdx(Math.floor(Math.random() * MEDITATION_PROMPTS.length));
-  }, [today]);
+    const seed = today.split("").reduce((sum, char) => sum + char.charCodeAt(0), 0);
+    setMeditationIdx(seed % meditationPrompts.length);
+  }, [today, referenceLabel]);
 
   const loadEmmanuel = async () => {
     if (!dailyData || emmanuelContent) return;
@@ -144,10 +150,6 @@ export default function HomeGospel() {
     month: "long",
     year: "numeric",
   });
-
-  const referenceLabel = dailyData
-    ? `${dailyData.reading.bookName} ${dailyData.reading.chapter}:${dailyData.reading.verseStart}–${dailyData.reading.verseEnd}`
-    : "";
 
   return (
     <CosmicLayout>
@@ -240,14 +242,36 @@ export default function HomeGospel() {
 
               {step === "emmanuel" && (
                 <div className="cosmic-card p-5 md:p-7">
+                  {dailyData.emmanuelRefs.length > 0 && (
+                    <div className="mb-6 space-y-2 border-b border-white/10 pb-5">
+                      <h3 className="mb-3 text-sm font-semibold tracking-wide text-amber-300">
+                        Comentários de Emmanuel para a passagem
+                      </h3>
+                      {dailyData.emmanuelRefs.map((ref) => (
+                        <a
+                          key={ref.code || ref.txUrl || ref.url || ref.title}
+                          href={ref.txUrl || ref.url || "#"}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between gap-3 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 hover:bg-amber-400/10"
+                        >
+                          <span>
+                            <span className="block text-sm text-amber-100">{ref.title}</span>
+                            <span className="block text-xs text-amber-400/60">{ref.source} · {ref.code}</span>
+                          </span>
+                          <ExternalLink className="h-3.5 w-3.5 text-amber-400/60" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex items-center gap-2 mb-4">
                     <Star className="w-4 h-4 text-cyan-400" />
-                    <h3 className="text-sm font-semibold text-cyan-400 tracking-wide">Comentário de Emmanuel</h3>
+                    <h3 className="text-sm font-semibold text-cyan-400 tracking-wide">Reflexão inspirada em Emmanuel</h3>
                   </div>
                   {emmanuelLoading ? (
                     <div className="flex items-center gap-3 py-6">
                       <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
-                      <span className="text-white/40 text-sm">Gerando comentário...</span>
+                      <span className="text-white/40 text-sm">Gerando reflexão original...</span>
                     </div>
                   ) : emmanuelContent ? (
                     <div className="emmanuel-box">
@@ -291,11 +315,11 @@ export default function HomeGospel() {
                         className="text-white/75 text-lg leading-relaxed italic"
                         style={{ fontFamily: "'Crimson Pro', serif" }}
                       >
-                        "{MEDITATION_PROMPTS[meditationIdx]}"
+                        "{meditationPrompts[meditationIdx]}"
                       </p>
                     </div>
                     <div className="flex items-center justify-center gap-2 mt-3">
-                      {MEDITATION_PROMPTS.map((_, i) => (
+                      {meditationPrompts.map((_, i) => (
                         <button
                           key={i}
                           onClick={() => setMeditationIdx(i)}

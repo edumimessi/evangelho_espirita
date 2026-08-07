@@ -17,6 +17,7 @@ import {
   bibliaCaminhoSource,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { dateKeyInTimeZone } from "../shared/date";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -352,6 +353,29 @@ export async function getEmmanuelComments(bookAbbrev: string, chapter: number) {
     );
 }
 
+export async function getExactEmmanuelComment(
+  bookAbbrev: string,
+  chapter: number,
+  verseStart: number,
+  verseEnd: number
+) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db
+    .select()
+    .from(emmanuelComments)
+    .where(
+      and(
+        eq(emmanuelComments.bookAbbrev, bookAbbrev),
+        eq(emmanuelComments.chapter, chapter),
+        eq(emmanuelComments.verseStart, verseStart),
+        eq(emmanuelComments.verseEnd, verseEnd)
+      )
+    )
+    .limit(1);
+  return result[0];
+}
+
 export async function saveEmmanuelComment(data: {
   bookAbbrev: string;
   chapter: number;
@@ -362,7 +386,15 @@ export async function saveEmmanuelComment(data: {
 }) {
   const db = await getDb();
   if (!db) return;
-  await db.insert(emmanuelComments).values(data);
+  await db
+    .insert(emmanuelComments)
+    .values(data)
+    .onDuplicateKeyUpdate({
+      set: {
+        comment: data.comment,
+        source: data.source,
+      },
+    });
 }
 
 // ─── Correlations ─────────────────────────────────────────────────────────────
@@ -420,7 +452,7 @@ export async function getUserHistory(userId: number, limit = 50) {
 export async function getDailyReading(dateStr?: string) {
   const db = await getDb();
   if (!db) return null;
-  const date = dateStr ?? new Date().toISOString().split("T")[0];
+  const date = dateStr ?? dateKeyInTimeZone();
   const result = await db
     .select()
     .from(dailyReadings)
@@ -552,6 +584,8 @@ export async function saveDevocionalCache(data: {
     .values(data)
     .onDuplicateKeyUpdate({
       set: {
+        reference: data.reference,
+        verseText: data.verseText,
         reflexao: data.reflexao,
         oracao: data.oracao,
       },

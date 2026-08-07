@@ -16,6 +16,7 @@ import {
   getChapterNotes,
   getDailyReading,
   getDevocionalCache,
+  getExactEmmanuelComment,
   getEmmanuelComments,
   getMeetingNote,
   getMeetingNotesList,
@@ -32,6 +33,34 @@ import {
 } from "./db";
 import { fetchEseChapterSource } from "./services/bibliaCaminhoScraper";
 import { getEmmanuelChapterIndex, emmanuelSiglas, emmanuelIndex } from "./data/emmanuelIndex";
+import { dateKeyInTimeZone } from "../shared/date";
+
+type PublicEmmanuelRef = {
+  title: string;
+  code: string;
+  source: string;
+  url: string;
+  txUrl: string;
+};
+
+export function getIndexedEmmanuelRefs(
+  bookAbbrev: string,
+  chapter: number,
+  verseStart: number,
+  verseEnd: number
+): PublicEmmanuelRef[] {
+  const refs = new Map<string, PublicEmmanuelRef>();
+  const chapterIndex = emmanuelIndex[bookAbbrev]?.[chapter];
+  if (!chapterIndex) return [];
+
+  for (let verse = verseStart; verse <= verseEnd; verse += 1) {
+    for (const ref of chapterIndex[verse] ?? []) {
+      const key = ref.code || ref.txUrl || `${ref.title}:${ref.source}`;
+      if (key && !refs.has(key)) refs.set(key, ref);
+    }
+  }
+  return Array.from(refs.values());
+}
 
 // ─── Bible Router ─────────────────────────────────────────────────────────────
 
@@ -183,9 +212,14 @@ const dailyRouter = router({
       reading.verseStart,
       reading.verseEnd
     );
-    const comments = await getEmmanuelComments(reading.bookAbbrev, reading.chapter);
+    const emmanuelRefs = getIndexedEmmanuelRefs(
+      reading.bookAbbrev,
+      reading.chapter,
+      reading.verseStart,
+      reading.verseEnd
+    );
 
-    return { reading, verses, emmanuelComments: comments };
+    return { reading, verses, emmanuelRefs };
   }),
 
   byDate: publicProcedure
@@ -199,7 +233,13 @@ const dailyRouter = router({
         reading.verseStart,
         reading.verseEnd
       );
-      return { reading, verses };
+      const emmanuelRefs = getIndexedEmmanuelRefs(
+        reading.bookAbbrev,
+        reading.chapter,
+        reading.verseStart,
+        reading.verseEnd
+      );
+      return { reading, verses, emmanuelRefs };
     }),
 });
 
@@ -320,17 +360,22 @@ TOM: Analítico, direto, sem linguagem mística ou poética. Como um professor q
       })
     )
     .mutation(async ({ input }) => {
-      // Verificar se já existe no banco
-      const existing = await getEmmanuelComments(input.bookAbbrev, input.chapter);
-      const match = existing.find(
-        (c) => c.verseStart <= input.verseStart && c.verseEnd >= input.verseEnd
+      // O cache só é válido para a passagem exata. Um comentário amplo não deve
+      // ser reaproveitado como se tivesse sido escrito para um único versículo.
+      const match = await getExactEmmanuelComment(
+        input.bookAbbrev,
+        input.chapter,
+        input.verseStart,
+        input.verseEnd
       );
       if (match) return { comment: match.comment, cached: true };
 
       const versesText = input.verses.map((v) => `${v.verse}. ${v.text}`).join("\n");
       const reference = `${input.bookName} ${input.chapter}:${input.verseStart}${input.verseEnd > input.verseStart ? `-${input.verseEnd}` : ""}`;
 
-      const prompt = `Escreva um comentário sobre o versículo abaixo, no estilo dos livros de Emmanuel psicografados por Chico Xavier (como "Caminho, Verdade e Vida", "Vinha de Luz" e "Fonte Viva").
+      const prompt = `Escreva uma reflexão espírita ORIGINAL sobre o versículo abaixo, inspirada nos temas morais presentes nos livros de Emmanuel psicografados por Chico Xavier (como "Caminho, Verdade e Vida", "Vinha de Luz" e "Fonte Viva").
+
+Não imite a voz de Emmanuel, não escreva como se o texto fosse de autoria dele e não invente citações ou fontes.
 
 Passagem: ${reference}
 
@@ -345,15 +390,14 @@ O estilo de Emmanuel nesses livros é:
 - Termina com uma aplicação prática clara: o que o leitor deve fazer ou refletir a partir deste versículo
 - Tom: edificante, mas sóbrio — como um orientador espiritual que fala com clareza, não como um pregador que exorta
 - Extensão: 3 parágrafos curtos (total 150-180 palavras)
-- Não use expressões como "este versículo nos convida", "mergulhemos", "naveguemos", "luz celestial" ou linguagem mística rebuscada
-- Escreva como Emmanuel escreve: direto, claro, prático`;
+- Não use expressões como "este versículo nos convida", "mergulhemos", "naveguemos", "luz celestial" ou linguagem mística rebuscada`;
 
       const response = await invokeLLM({
         messages: [
           {
             role: "system",
             content:
-              "Você escreve comentários bíblicos no estilo de Emmanuel, o espírito mentor de Chico Xavier, como nos livros 'Caminho, Verdade e Vida', 'Vinha de Luz' e 'Fonte Viva'. Nesses livros, Emmanuel isola um versículo e escreve uma reflexão prática e direta sobre ele, sem linguagem mística rebuscada. O estilo é seco, claro, orientado para a vida cotidiana e espiritual do leitor. Sem floreios. Sem exclamações. Sem metáforas excessivas. Como um professor que orienta, não um pregador que exorta.",
+              "Você redige reflexões espíritas originais, sóbrias e práticas. Pode se inspirar em temas morais encontrados na obra de Emmanuel, mas jamais deve imitar sua voz, atribuir-lhe o texto gerado ou inventar citações. Deixe claro, pelo conteúdo e pelo tom, que se trata de uma reflexão editorial contemporânea.",
           },
           { role: "user", content: prompt },
         ],
@@ -370,7 +414,7 @@ O estilo de Emmanuel nesses livros é:
         verseStart: input.verseStart,
         verseEnd: input.verseEnd,
         comment,
-        source: "Gerado por IA com base na obra de Emmanuel/Chico Xavier",
+        source: "Reflexão original gerada por IA, inspirada em temas da obra de Emmanuel",
       });
 
       return { comment, cached: false };
@@ -635,16 +679,20 @@ const meetingNotesRouter = router({
 
 // ─── Devocional Diário Router (estilo Café com Deus Pai) ─────────────────────
 
-async function generateDevocionalContent(reference: string, verseText: string) {
+async function generateDevocionalContent(
+  reference: string,
+  verseText: string,
+  variationKey: string
+) {
   const response = await invokeLLM({
     messages: [
       {
         role: "system",
-        content: `Você escreve devocionais diários espíritas no estilo do livro "Café com Deus Pai", mas sob a ótica da Doutrina Espírita e no tom de Emmanuel (Chico Xavier). O formato é:\n\n1. Uma reflexão curta e direta sobre o versículo (3-4 parágrafos, 150-200 palavras). Sem floreios. Linguagem clara, acolhedora mas sóbria. Conecta o versículo com a vida prática e com princípios espíritas (reencarnação, lei de causa e efeito, evolução moral, caridade).\n\n2. Uma oração/pensamento de encerramento (3-5 linhas). Tom íntimo, como quem conversa com Deus/Pai. Sem linguagem eclesiástica formal. Simples e sincero.\n\nResponda em JSON com os campos: "reflexao" e "oracao".`,
+        content: `Você escreve devocionais espíritas ORIGINAIS, com linguagem clara, acolhedora e sóbria. Não imite autores específicos e não atribua o texto a Emmanuel ou a qualquer outra personalidade. O formato é:\n\n1. Uma reflexão curta e direta sobre o versículo (3-4 parágrafos, 150-200 palavras), conectada à vida prática e a princípios espíritas.\n2. Uma oração/pensamento de encerramento (3-5 linhas), simples e sincero.\n\nPara evitar textos genéricos ou repetidos, mencione uma expressão concreta do versículo, escolha um ângulo moral coerente com a chave editorial fornecida e não comece com fórmulas como "este versículo nos convida".\n\nResponda em JSON com os campos: "reflexao" e "oracao".`,
       },
       {
         role: "user",
-        content: `Versículo do dia: ${reference}\n\n"${verseText}"\n\nEscreva o devocional diário para este versículo.`,
+        content: `Chave editorial: ${variationKey}\nVersículo do dia: ${reference}\n\n"${verseText}"\n\nEscreva um devocional específico para esta passagem.`,
       },
     ],
     response_format: {
@@ -692,11 +740,21 @@ const devocionalRouter = router({
 
     const verseText = verses.map(v => v.text).join(" ");
     const reference = `${reading.bookName} ${reading.chapter}:${reading.verseStart}`;
+    const emmanuelRefs = getIndexedEmmanuelRefs(
+      reading.bookAbbrev,
+      reading.chapter,
+      reading.verseStart,
+      reading.verseEnd
+    );
 
     // Check cache first
-    const today = new Date().toISOString().slice(0, 10);
+    const today = dateKeyInTimeZone();
     const cached = await getDevocionalCache(today);
-    if (cached) {
+    if (
+      cached &&
+      cached.reference === reference &&
+      cached.verseText.trim() === verseText.trim()
+    ) {
       return {
         reference,
         bookAbbrev: reading.bookAbbrev,
@@ -707,53 +765,18 @@ const devocionalRouter = router({
         theme: reading.theme,
         reflexao: cached.reflexao,
         oracao: cached.oracao,
-        emmanuelRefs: [] as Array<{title: string; source: string; code: string}>,
+        emmanuelRefs,
       };
     }
 
-    const response = await invokeLLM({
-      messages: [
-        {
-          role: "system",
-          content: `Você escreve devocionais diários espíritas no estilo do livro "Café com Deus Pai", mas sob a ótica da Doutrina Espírita e no tom de Emmanuel (Chico Xavier). O formato é:\n\n1. Uma reflexão curta e direta sobre o versículo (3-4 parágrafos, 150-200 palavras). Sem floreios. Linguagem clara, acolhedora mas sóbria. Conecta o versículo com a vida prática e com princípios espíritas (reencarnação, lei de causa e efeito, evolução moral, caridade).\n\n2. Uma oração/pensamento de encerramento (3-5 linhas). Tom íntimo, como quem conversa com Deus/Pai. Sem linguagem eclesiástica formal. Simples e sincero.\n\nResponda em JSON com os campos: "reflexao" e "oracao".`,
-        },
-        {
-          role: "user",
-          content: `Versículo do dia: ${reference}\n\n"${verseText}"\n\nEscreva o devocional diário para este versículo.`,
-        },
-      ],
-      response_format: {
-        type: "json_schema",
-        json_schema: {
-          name: "devocional",
-          strict: true,
-          schema: {
-            type: "object",
-            properties: {
-              reflexao: { type: "string", description: "Reflexão espírita sobre o versículo" },
-              oracao: { type: "string", description: "Oração/pensamento de encerramento" },
-            },
-            required: ["reflexao", "oracao"],
-            additionalProperties: false,
-          },
-        },
-      },
-    });
+    const { reflexao, oracao } = await generateDevocionalContent(
+      reference,
+      verseText,
+      today
+    );
 
-    let reflexao = "Reflexão não disponível.";
-    let oracao = "Oração não disponível.";
-
-    try {
-      const raw = response?.choices?.[0]?.message?.content;
-      if (typeof raw === "string") {
-        const parsed = JSON.parse(raw);
-        reflexao = parsed.reflexao || reflexao;
-        oracao = parsed.oracao || oracao;
-      }
-    } catch {}
-
-        // Save to cache
-        await saveDevocionalCache({ date: today, reference, verseText, reflexao, oracao });
+    // Save to cache
+    await saveDevocionalCache({ date: today, reference, verseText, reflexao, oracao });
     return {
       reference,
       bookAbbrev: reading.bookAbbrev,
@@ -764,7 +787,7 @@ const devocionalRouter = router({
       theme: reading.theme,
       reflexao,
       oracao,
-      emmanuelRefs: [] as Array<{title: string; source: string; code: string}>,
+      emmanuelRefs,
     };
   }),
   // Gera um novo devocional sorteando um versículo aleatório que Emmanuel comentou
@@ -795,15 +818,23 @@ const devocionalRouter = router({
     const reference = `${book.name} ${pick.chapter}:${pick.verse}`;
 
     // Buscar referências de Emmanuel para este versículo
-    const emmanuelRefs: Array<{title: string; source: string; code: string}> =
-      ((emmanuelIndex as Record<string, Record<number, Record<number, Array<{title: string; source: string; code: string}>>>>)
-      [pick.book]?.[pick.chapter]?.[pick.verse]) ?? [];
+    const emmanuelRefs = getIndexedEmmanuelRefs(
+      pick.book,
+      pick.chapter,
+      pick.verse,
+      pick.verse
+    );
 
     // Gerar reflexão
-    const { reflexao, oracao } = await generateDevocionalContent(reference, verseText);
+    const today = dateKeyInTimeZone();
+    const { reflexao, oracao } = await generateDevocionalContent(
+      reference,
+      verseText,
+      `${today}:${pick.book}:${pick.chapter}:${pick.verse}`
+    );
 
     // Salvar no cache com chave única
-    const slotKey = `${new Date().toISOString().slice(0, 10)}_${Date.now()}`;
+    const slotKey = `${today}_${Date.now()}`;
     await saveDevocionalCache({ date: slotKey, reference, verseText, reflexao, oracao });
 
     return {

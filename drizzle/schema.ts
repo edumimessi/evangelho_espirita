@@ -78,6 +78,12 @@ export const emmanuelComments = mysqlTable(
       table.bookAbbrev,
       table.chapter
     ),
+    passageUnique: uniqueIndex("emmanuel_passage_unique").on(
+      table.bookAbbrev,
+      table.chapter,
+      table.verseStart,
+      table.verseEnd
+    ),
   })
 );
 
