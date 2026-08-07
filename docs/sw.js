@@ -1,5 +1,5 @@
 // Service worker — cache básico para instalar e abrir offline.
-const CACHE = "ese-med-v1";
+const CACHE = "ese-med-v2";
 const CORE = [
   "/meditacao.html",
   "/med-data.js",

@@ -10,13 +10,16 @@ import {
   Link2,
   Star,
   BookOpen,
+  ExternalLink,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CosmicLayout } from "@/components/CosmicLayout";
 import { Streamdown } from "streamdown";
+import { APP_TIME_ZONE, dateKeyInTimeZone } from "@shared/date";
 
 function formatDateBR(date: Date) {
   return date.toLocaleDateString("pt-BR", {
+    timeZone: APP_TIME_ZONE,
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -25,7 +28,7 @@ function formatDateBR(date: Date) {
 }
 
 function dateToStr(date: Date) {
-  return date.toISOString().split("T")[0];
+  return dateKeyInTimeZone(date);
 }
 
 export default function DailyReading() {
@@ -234,6 +237,35 @@ export default function DailyReading() {
               </div>
             </div>
 
+            {/* Referências verificadas de Emmanuel para a passagem exata */}
+            {dailyData.emmanuelRefs.length > 0 && (
+              <div className="cosmic-card p-5 space-y-3 animate-fade-in-up">
+                <div className="flex items-center gap-2">
+                  <Star className="w-4 h-4 text-amber-400" />
+                  <h3 className="text-sm font-semibold text-amber-300">
+                    Emmanuel comentou esta passagem
+                  </h3>
+                </div>
+                <div className="space-y-2">
+                  {dailyData.emmanuelRefs.map((ref) => (
+                    <a
+                      key={ref.code || ref.txUrl || ref.url || ref.title}
+                      href={ref.txUrl || ref.url || "#"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-3 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 hover:bg-amber-400/10"
+                    >
+                      <span>
+                        <span className="block text-sm text-amber-100">{ref.title}</span>
+                        <span className="block text-xs text-amber-400/60">{ref.source} · {ref.code}</span>
+                      </span>
+                      <ExternalLink className="w-3.5 h-3.5 text-amber-400/60" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* AI Actions */}
             <div className="flex flex-wrap gap-3 animate-fade-in-up" style={{ animationDelay: "200ms" }}>
               <button
@@ -244,7 +276,7 @@ export default function DailyReading() {
                 {loadingAI && showEmmanuel && !emmanuelComment
                   ? <Loader2 className="w-4 h-4 animate-spin" />
                   : <MessageCircle className="w-4 h-4" />}
-                Comentário de Emmanuel
+                Reflexão inspirada em Emmanuel (IA)
               </button>
               <button
                 onClick={handleInterpretation}
@@ -270,24 +302,24 @@ export default function DailyReading() {
               </button>
             </div>
 
-            {/* Emmanuel Comment */}
+            {/* Reflexão editorial gerada por IA */}
             {showEmmanuel && (
               <div className="animate-fade-in-up">
                 <div className="flex items-center gap-2 mb-3">
                   <Star className="w-4 h-4 text-cyan-400" />
-                  <h3 className="text-sm font-semibold text-cyan-400 tracking-wide">Comentário de Emmanuel</h3>
+                  <h3 className="text-sm font-semibold text-cyan-400 tracking-wide">Reflexão inspirada em Emmanuel</h3>
                 </div>
                 {loadingAI && !emmanuelComment ? (
                   <div className="emmanuel-box flex items-center gap-3">
                     <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
-                    <span className="text-white/50 text-sm italic">Emmanuel está meditando sobre este trecho...</span>
+                    <span className="text-white/50 text-sm italic">Preparando uma reflexão original sobre este trecho...</span>
                   </div>
                 ) : emmanuelComment ? (
                   <div className="emmanuel-box">
                     <p className="text-white/80 leading-relaxed mt-4" style={{ fontFamily: "'Crimson Pro', serif", fontSize: "1.1rem", fontStyle: "italic" }}>
                       {emmanuelComment}
                     </p>
-                    <p className="text-cyan-400/50 text-xs mt-4 text-right">— Emmanuel</p>
+                    <p className="text-cyan-400/50 text-xs mt-4 text-right">Reflexão original gerada por IA</p>
                   </div>
                 ) : null}
               </div>

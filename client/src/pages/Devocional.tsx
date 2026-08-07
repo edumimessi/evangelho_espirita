@@ -6,6 +6,7 @@ import { Streamdown } from "streamdown";
 import { CosmicLayout } from "@/components/CosmicLayout";
 import { bibliaCaminhoVerseUrl } from "@/lib/bibliaCaminho";
 import { toast } from "sonner";
+import { dateKeyInTimeZone } from "@shared/date";
 
 export default function Devocional() {
   const { user, isAuthenticated } = useAuth();
@@ -55,7 +56,7 @@ export default function Devocional() {
 
   const handleSaveDiary = () => {
     if (!isAuthenticated || !data) return;
-    const today = new Date().toISOString().split("T")[0];
+    const today = dateKeyInTimeZone();
     saveMeetingNote.mutate({
       date: today,
       bookAbbrev: "NT",
@@ -160,17 +161,17 @@ export default function Devocional() {
           </div>
 
           {/* Referências de Emmanuel */}
-          {data.emmanuelRefs && (data.emmanuelRefs as Array<{title: string; source: string; code: string}>).length > 0 && (
+          {data.emmanuelRefs && data.emmanuelRefs.length > 0 && (
             <div className="space-y-3 pt-4 border-t border-white/10">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-400" />
                 <h3 className="font-cinzel text-xs tracking-[1.4px] uppercase text-amber-400">Emmanuel comentou este versículo</h3>
               </div>
               <div className="space-y-2">
-                {(data.emmanuelRefs as Array<{title: string; source: string; code: string}>).map((ref, i) => (
+                {data.emmanuelRefs.map((ref) => (
                   <a
-                    key={i}
-                    href={bibliaCaminhoVerseUrl(data.bookAbbrev, data.chapter, data.verse)}
+                    key={ref.code || ref.txUrl || ref.url || ref.title}
+                    href={ref.txUrl || ref.url || bibliaCaminhoVerseUrl(data.bookAbbrev, data.chapter, data.verse)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between gap-3 p-3 rounded-lg bg-amber-400/5 border border-amber-400/20 hover:bg-amber-400/10 transition-colors group"
@@ -216,7 +217,7 @@ export default function Devocional() {
 
         {/* Footer */}
         <p className="text-center text-xs text-indigo-400/40 font-serif italic">
-          Reflexões geradas de forma original, inspiradas no estilo de Emmanuel — não reproduzem os livros protegidos.
+          Reflexões originais geradas por IA, inspiradas em temas morais da obra de Emmanuel — não são textos atribuídos ao autor espiritual.
         </p>
       </div>
 

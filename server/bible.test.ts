@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { appRouter } from "./routers";
-import { searchVerses } from "./db";
+import { getExactEmmanuelComment, searchVerses } from "./db";
 import type { TrpcContext } from "./_core/context";
 
 // Mock db module
@@ -17,6 +17,7 @@ vi.mock("./db", () => ({
     { id: 2, bookAbbrev: "mt", chapter: 5, verse: 2, text: "Bem-aventurados os que choram, porque eles serão consolados.", version: "blj" },
   ]),
   getEmmanuelComments: vi.fn().mockResolvedValue([]),
+  getExactEmmanuelComment: vi.fn().mockResolvedValue(undefined),
   getVerseRange: vi.fn().mockResolvedValue([
     { id: 1, bookAbbrev: "mt", chapter: 5, verse: 1, text: "Bem-aventurados os pobres de espírito.", version: "blj" },
   ]),
@@ -140,6 +141,7 @@ describe("daily router", () => {
     expect(data).not.toBeNull();
     expect(data?.reading.theme).toBe("As Bem-aventuranças");
     expect(data?.verses).toHaveLength(1);
+    expect(data?.emmanuelRefs.length).toBeGreaterThan(0);
   });
 });
 
@@ -174,6 +176,22 @@ describe("ai router", () => {
       verses: [{ verse: 1, text: "Bem-aventurados os pobres de espírito." }],
     });
     expect(result.interpretation).toBeTruthy();
+    expect(result.cached).toBe(false);
+  });
+
+  it("should only reuse an AI reflection cached for the exact passage", async () => {
+    vi.mocked(getExactEmmanuelComment).mockClear();
+    const caller = appRouter.createCaller(createPublicCtx());
+    const result = await caller.ai.emmanuelComment({
+      bookAbbrev: "mt",
+      bookName: "Mateus",
+      chapter: 7,
+      verseStart: 24,
+      verseEnd: 24,
+      verses: [{ verse: 24, text: "Edificou a sua casa sobre a rocha." }],
+    });
+
+    expect(getExactEmmanuelComment).toHaveBeenCalledWith("mt", 7, 24, 24);
     expect(result.cached).toBe(false);
   });
 });

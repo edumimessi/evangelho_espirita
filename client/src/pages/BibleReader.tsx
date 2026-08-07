@@ -555,7 +555,7 @@ export default function BibleReader() {
                     className="cosmic-btn flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm"
                   >
                     {aiPanel?.loading && aiPanel.type === "emmanuel" ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageCircle className="w-4 h-4" />}
-                    Comentário de Emmanuel
+                    Reflexão inspirada em Emmanuel (IA)
                   </button>
                   <button
                     onClick={() => handleAI("interpretation")}
@@ -591,7 +591,7 @@ export default function BibleReader() {
                       aiPanel.type === "emmanuel" ? "text-cyan-400" :
                       aiPanel.type === "interpretation" ? "text-violet-400" : ""
                     }`} style={aiPanel.type === "correlations" ? { color: "oklch(0.82 0.18 75)" } : {}}>
-                      {aiPanel.type === "emmanuel" && "Comentário de Emmanuel"}
+                      {aiPanel.type === "emmanuel" && "Reflexão inspirada em Emmanuel"}
                       {aiPanel.type === "interpretation" && "Interpretação Espírita"}
                       {aiPanel.type === "correlations" && "Correlações AT/NT"}
                     </h3>
@@ -612,6 +612,7 @@ export default function BibleReader() {
                     <p className="text-white/85 leading-relaxed" style={{ fontFamily: "'Crimson Pro', serif", fontSize: "1.05rem" }}>
                       {aiPanel.content}
                     </p>
+                    <p className="mt-3 text-right text-xs text-cyan-400/50">Reflexão original gerada por IA</p>
                   </div>
                 ) : aiPanel.type === "interpretation" && typeof aiPanel.content === "string" ? (
                   <div className="interpretation-box prose prose-invert max-w-none">
