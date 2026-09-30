@@ -26,6 +26,7 @@ const navItems = [
   { href: "/devocional", icon: Coffee, label: "Devocional" },
   { href: "/ese", icon: Scroll, label: "ESE — Estudo" },
   { href: "/evangelho-no-lar", icon: Home, label: "Evangelho no Lar" },
+  { href: "/prece-de-caritas", icon: BookHeart, label: "Prece de Cáritas" },
   { href: "/leitura-diaria", icon: Calendar, label: "Leitura Diária" },
   { href: "/biblia", icon: BookOpen, label: "Bíblia" },
   { href: "/busca", icon: Search, label: "Busca" },

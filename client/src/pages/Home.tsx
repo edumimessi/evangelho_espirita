@@ -1,5 +1,5 @@
 import { trpc } from "@/lib/trpc";
-import { BookOpen, Calendar, ChevronRight, Clock, History, Search, Star, Sparkles } from "lucide-react";
+import { BookHeart, BookOpen, Calendar, ChevronRight, Clock, History, Search, Star, Sparkles } from "lucide-react";
 import { Link } from "wouter";
 import { CosmicLayout } from "@/components/CosmicLayout";
 
@@ -119,6 +119,7 @@ export default function Home() {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 stagger-children">
             {[
+              { href: "/prece-de-caritas", icon: BookHeart, label: "Prece de Cáritas", sub: "Ler a prece", color: "violet" },
               { href: "/biblia", icon: BookOpen, label: "Bíblia Completa", sub: "AT e NT", color: "cyan" },
               { href: "/leitura-diaria", icon: Calendar, label: "Leitura Diária", sub: "Meditação guiada", color: "violet" },
               { href: "/busca", icon: Search, label: "Busca", sub: "Por tema ou palavra", color: "indigo" },

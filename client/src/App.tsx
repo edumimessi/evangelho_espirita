@@ -15,6 +15,8 @@ import Devocional from "./pages/Devocional";
 import DiaryPage from "./pages/DiaryPage";
 import EseStudy from "./pages/EseStudy";
 
+import PreceCaritas from "./pages/PreceCaritas";
+
 function Router() {
   return (
     <Switch>
@@ -28,6 +30,7 @@ function Router() {
       <Route path="/devocional" component={Devocional} />
       <Route path="/diario" component={DiaryPage} />
       <Route path="/ese" component={EseStudy} />
+      <Route path="/prece-de-caritas" component={PreceCaritas} />
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
