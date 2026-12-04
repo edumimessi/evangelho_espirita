@@ -2,52 +2,47 @@
 //
 // A busca no site NÃO deve ser genérica (índice/home): cada versículo tem uma
 // URL exata. O padrão (documentado em pesquisa-biblia-caminho.md) é:
-//   https://bibliadocaminho.com/ocaminho/TRP/{Livro}/{Livro}{Cap}.htm#V{Versiculo}
-// Ex.: Mateus 5:17 -> .../TRP/Mt/Mt05.htm#V17
+//   Novo Testamento:   https://bibliadocaminho.com/ocaminho/TRP/{Livro}/{Livro}{Cap}.html#V{Versiculo}
+//   Antigo Testamento: https://bibliadocaminho.com/ocaminho/VTP/{Livro}/{Livro}{Cap}.html#V{Versiculo}
+// Ex.: Mateus 5:17 -> .../TRP/Mt/Mt05.html#V17 ; Salmos 23:1 -> .../VTP/Sl/Sl23.html#V1
 //
 // O capítulo é preenchido com no mínimo 2 dígitos (Mt05, Sl119).
+// Livros de um só capítulo não têm número no arquivo (Abd.html, Flm.html,
+// 2Jo.html, 3Jo.html, Jud.html).
+//
+// Atenção: o site trocou a extensão .htm por .html (verificado em 2026-12-04);
+// as URLs antigas .htm passaram a dar 404.
 
-const TRP_BASE = "https://bibliadocaminho.com/ocaminho/TRP";
+const SITE = "https://bibliadocaminho.com/ocaminho";
 
 // Índice do ESE — usado só como fallback quando não há mapeamento do livro.
-export const BIBLIA_CAMINHO_INDEX =
-  "https://bibliadocaminho.com/ocaminho/TKP/Ev/EvIndex.htm";
+export const BIBLIA_CAMINHO_INDEX = `${SITE}/TKP/Ev/EvIndex.html`;
 
-// Abreviação interna (seed) -> abreviação/pasta usada pela Bíblia do Caminho.
-const BOOK_ABBREV_MAP: Record<string, string> = {
-  // Antigo Testamento
-  gn: "Gn", ex: "Ex", lv: "Lv", nm: "Nm", dt: "Dt",
-  js: "Js", jz: "Jz", rt: "Rt", "1sm": "1Sm", "2sm": "2Sm",
-  "1rs": "1Rs", "2rs": "2Rs", "1cr": "1Cr", "2cr": "2Cr", ed: "Ed",
-  ne: "Ne", et: "Et", jo2: "Jó", sl: "Sl", pv: "Pv",
-  ec: "Ec", ct: "Ct", is: "Is", jr: "Jr", lm: "Lm",
-  ez: "Ez", dn: "Dn", os: "Os", jl: "Jl", am: "Am",
-  ob: "Ob", jn: "Jn", mq: "Mq", na: "Na", hc: "Hc",
-  sf: "Sf", ag: "Ag", zc: "Zc", ml: "Ml",
-  // Novo Testamento — abreviações verificadas com HTTP 200 em 2026-07-01
-  mt: "Mt",      // Mateus
-  mc: "Mc",      // Marcos
-  lc: "Lc",      // Lucas
-  jo: "Jo",      // João
-  at: "At",      // Atos
-  rm: "Rom",     // Romanos (pasta: Rom, não Rm)
-  "1co": "1Cor", // 1 Coríntios (pasta: 1Cor)
-  "2co": "2Cor", // 2 Coríntios (pasta: 2Cor)
-  gl: "Gal",     // Gálatas (pasta: Gal)
-  ef: "Ef",      // Efésios
-  fp: "Flp",     // Filipenses (pasta: Flp)
-  cl: "Col",     // Colossenses (pasta: Col)
-  "1ts": "1Tes", // 1 Tessalonicenses (pasta: 1Tes)
-  "2ts": "2Tes", // 2 Tessalonicenses (pasta: 2Tes)
-  "1tm": "1Tim", // 1 Timóteo (pasta: 1Tim)
-  "2tm": "2Tim", // 2 Timóteo (pasta: 2Tim)
-  tt: "Tt",      // Tito
-  hb: "Heb",     // Hebreus (pasta: Heb)
-  tg: "Tg",      // Tiago
-  "1pe": "1Pe",  // 1 Pedro
-  "2pe": "2Pe",  // 2 Pedro
-  "1jo": "1Jo",  // 1 João
-  // Sem cobertura TRP verificada: fm, 2jo, 3jo, jd, ap → usam fallback
+type BookEntry = { folder: "TRP" | "VTP"; name: string; single?: boolean };
+
+const vtp = (name: string, single = false): BookEntry => ({ folder: "VTP", name, single });
+const trp = (name: string, single = false): BookEntry => ({ folder: "TRP", name, single });
+
+// Abreviação interna (seed) -> pasta/abreviação usada pela Bíblia do Caminho.
+// Todas verificadas com HTTP 200 em 2026-12-04.
+const BOOK_MAP: Record<string, BookEntry> = {
+  // Antigo Testamento (pasta VTP)
+  gn: vtp("Gn"), ex: vtp("Ex"), lv: vtp("Lv"), nm: vtp("Nm"), dt: vtp("Dt"),
+  js: vtp("Js"), jz: vtp("Jz"), rt: vtp("Rt"), "1sm": vtp("1Sm"), "2sm": vtp("2Sm"),
+  "1rs": vtp("1Rs"), "2rs": vtp("2Rs"), "1cr": vtp("1Cr"), "2cr": vtp("2Cr"), ed: vtp("Ed"),
+  ne: vtp("Ne"), et: vtp("Et"), jo2: vtp("Job"), sl: vtp("Sl"), pv: vtp("Pv"),
+  ec: vtp("Ec"), ct: vtp("Ct"), is: vtp("Is"), jr: vtp("Jr"), lm: vtp("Lm"),
+  ez: vtp("Ez"), dn: vtp("Dn"), os: vtp("Os"), jl: vtp("Jl"), am: vtp("Am"),
+  ob: vtp("Abd", true), jn: vtp("Jn"), mq: vtp("Mq"), na: vtp("Na"), hc: vtp("Hc"),
+  sf: vtp("Sf"), ag: vtp("Ag"), zc: vtp("Zc"), ml: vtp("Ml"),
+  // Novo Testamento (pasta TRP)
+  mt: trp("Mt"), mc: trp("Mc"), lc: trp("Lc"), jo: trp("Jo"), at: trp("At"),
+  rm: trp("Rom"), "1co": trp("1Cor"), "2co": trp("2Cor"), gl: trp("Gal"), ef: trp("Ef"),
+  fp: trp("Flp"), cl: trp("Col"), "1ts": trp("1Tes"), "2ts": trp("2Tes"),
+  "1tm": trp("1Tim"), "2tm": trp("2Tim"), tt: trp("Tt"), fm: trp("Flm", true),
+  hb: trp("Heb"), tg: trp("Tg"), "1pe": trp("1Pe"), "2pe": trp("2Pe"),
+  "1jo": trp("1Jo"), "2jo": trp("2Jo", true), "3jo": trp("3Jo", true),
+  jd: trp("Jud", true), ap: trp("Apoc"),
 };
 
 /**
@@ -60,10 +55,32 @@ export function bibliaCaminhoVerseUrl(
   chapter: number | undefined,
   verse?: number
 ): string {
-  const abbrev = bookAbbrev ? BOOK_ABBREV_MAP[bookAbbrev.toLowerCase()] : undefined;
-  if (!abbrev || !chapter) return BIBLIA_CAMINHO_INDEX;
+  const book = bookAbbrev ? BOOK_MAP[bookAbbrev.toLowerCase()] : undefined;
+  if (!book || !chapter) return BIBLIA_CAMINHO_INDEX;
 
-  const chap = String(chapter).padStart(2, "0");
+  const file = book.single ? book.name : `${book.name}${String(chapter).padStart(2, "0")}`;
   const anchor = verse ? `#V${verse}` : "";
-  return `${TRP_BASE}/${abbrev}/${abbrev}${chap}.htm${anchor}`;
+  return `${SITE}/${book.folder}/${book.name}/${file}.html${anchor}`;
+}
+
+/**
+ * URL do texto de um comentário de Emmanuel (pasta TX) a partir do código
+ * do índice. Ex.: "Fv.18" -> TX/Fv/Fv18.html ; "Oee1.C25" -> TX/Oee1/Oee1C25.html ;
+ * "Nli.P1C17" -> TX/Nli/NliP1C17.html ; "Eev.10.1" -> TX/Eev/Eev10.1.html ;
+ * "Opc.02.It3" -> TX/Opc/Opc02.html#It3.
+ */
+export function bibliaCaminhoCommentUrl(code: string | null | undefined): string | null {
+  const m = /^([A-Za-zç]+\d?)\.(.+)$/.exec(code || "");
+  if (!m) return null;
+  const book = m[1];
+  let rest = m[2];
+  let anchor = "";
+  const it = /^(.*)\.(It\d+)$/.exec(rest);
+  if (it) {
+    rest = it[1];
+    anchor = `#${it[2]}`;
+  }
+  // Exceção do próprio site: este capítulo ainda está em .htm.
+  const ext = code === "Cvv.20" ? "htm" : "html";
+  return `${SITE}/TX/${book}/${book}${rest}.${ext}${anchor}`;
 }

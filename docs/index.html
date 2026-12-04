@@ -115,7 +115,7 @@
     };
     const ORDER = ["mt","mc","lc","jo","at","rm","1co","2co","gl","ef","fp","cl","1ts","1tm"];
 
-    // Padrão de URL da Bíblia do Caminho (confirmado): TX/{Code}/{Code}{NNN}.htm
+    // Padrão de URL da Bíblia do Caminho (confirmado): TX/{Code}/{Code}{NNN}.html (o site trocou .htm por .html)
     // (ex.: Fv174, Cvv001). Aplica-se a qualquer código "Letras.Número".
     // Índice do volume (fallback) por livro bíblico — URLs reais do documento-fonte.
     const VOL_INDEX = {
@@ -125,16 +125,22 @@
     };
     function volIndexUrl(x) {
       const v = VOL_INDEX[x.ab];
-      return `https://bibliadocaminho.com/ocaminho/TX/${v}/${v}Index.htm`;
+      return `https://bibliadocaminho.com/ocaminho/TX/${v}/${v}Index.html`;
     }
     // Link para o comentário: direto quando o livro-fonte é conhecido e o
     // capítulo é numérico; senão, cai no índice do volume (link sempre válido).
     function commentUrl(x, code) {
       if (!code) return volIndexUrl(x);
-      const m = /^([A-Za-zç]+)\.(\d+)$/.exec(code);
+      // Aceita "Fv.18", "Oee1.C25", "Nli.P1C17", "Eev.10.1", "Opc.02.It3".
+      const m = /^([A-Za-zç]+\d?)\.(.+)$/.exec(code);
       if (m) {
-        const c = m[1], n = m[2];
-        return `https://bibliadocaminho.com/ocaminho/TX/${c}/${c}${n}.htm`;
+        const c = m[1];
+        let n = m[2], anchor = "";
+        const it = /^(.*)\.(It\d+)$/.exec(n);
+        if (it) { n = it[1]; anchor = "#" + it[2]; }
+        // Exceção do próprio site: Cvv20 ainda está em .htm
+        const ext = code === "Cvv.20" ? "htm" : "html";
+        return `https://bibliadocaminho.com/ocaminho/TX/${c}/${c}${n}.${ext}${anchor}`;
       }
       return volIndexUrl(x);
     }
@@ -156,7 +162,7 @@
     function caminhoUrl(x) {
       const ab = CAM_AB[x.ab];
       if (!ab) return "https://bibliadocaminho.com";
-      return `https://bibliadocaminho.com/ocaminho/TRP/${ab}/${ab}${pad2(x.c)}.htm#V${x.v}`;
+      return `https://bibliadocaminho.com/ocaminho/TRP/${ab}/${ab}${pad2(x.c)}.html#V${x.v}`;
     }
 
     const textCache = {};
