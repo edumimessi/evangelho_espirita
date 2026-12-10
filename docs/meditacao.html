@@ -226,7 +226,7 @@
       a.download = "meditacao-diaria.ics";
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
     });
-    if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+    if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {})); /* quando um service worker novo assume, recarrega uma vez para mostrar a versão atual */ if (navigator.serviceWorker.controller) { let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!recarregou) { recarregou = true; location.reload(); } }); }
     let deferred;
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault(); deferred = e;

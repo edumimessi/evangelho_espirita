@@ -266,7 +266,7 @@
   </script>
   <script>
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+      window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {})); /* quando um service worker novo assume, recarrega uma vez para mostrar a versão atual */ if (navigator.serviceWorker.controller) { let recarregou = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!recarregou) { recarregou = true; location.reload(); } }); }
     }
   </script>
 <!-- Contagem de visitas (GoatCounter) -->

@@ -1,5 +1,7 @@
 // Service worker — cache básico para instalar e abrir offline.
-const CACHE = "ese-med-v3";
+// Troque a versão sempre que mudar páginas ou dados: o "activate" apaga os
+// caches antigos (v4: links da Bíblia do Caminho passaram de .htm para .html).
+const CACHE = "ese-med-v4";
 const CORE = [
   "/prece-de-caritas.html",
   "/meditacao.html",
@@ -14,7 +16,7 @@ const CORE = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()).catch(() => {}));
 });
 
 self.addEventListener("activate", (e) => {
@@ -29,9 +31,11 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   // Nunca cacheia a API de texto bíblico nem os comentários externos
   if (url.hostname !== location.hostname) return;
-  // Páginas/JS locais: rede primeiro, cache como reserva (offline)
+  // Páginas/JS locais: rede primeiro, cache como reserva (offline).
+  // "no-cache" obriga a conferir com o servidor, para o app instalado nunca
+  // ficar preso numa versão antiga guardada pelo navegador.
   e.respondWith(
-    fetch(req).then((res) => {
+    fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then((res) => {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
       return res;
