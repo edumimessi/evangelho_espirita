@@ -94,9 +94,16 @@
   <script>
     const el = (id) => document.getElementById(id);
     function emUrl(code) {
-      const m = /^([A-Za-zç]+)\.(\d+)$/.exec(code || "");
+      // Aceita "Fv.18", "Oee1.C25", "Nli.P1C17", "Eev.10.1", "Opc.02.It3".
+      const m = /^([A-Za-zç]+\d?)\.(.+)$/.exec(code || "");
       if (!m) return "https://bibliadocaminho.com";
-      return "https://bibliadocaminho.com/ocaminho/TX/" + m[1] + "/" + m[1] + m[2] + ".htm";
+      const c = m[1];
+      let n = m[2], anchor = "";
+      const it = /^(.*)\.(It\d+)$/.exec(n);
+      if (it) { n = it[1]; anchor = "#" + it[2]; }
+      // Exceção do próprio site: Cvv20 ainda está em .htm
+      const ext = code === "Cvv.20" ? "htm" : "html";
+      return "https://bibliadocaminho.com/ocaminho/TX/" + c + "/" + c + n + "." + ext + anchor;
     }
     function renderEmm(list) {
       let html = "";
